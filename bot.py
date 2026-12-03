@@ -8,6 +8,11 @@ NETID = "kjsaxton"
 
 from pathlib import Path
 
+import matplotlib
+
+matplotlib.use("Agg")  # write PNGs without needing a display
+import matplotlib.pyplot as plt
+import matplotlib.ticker
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parent
@@ -44,14 +49,82 @@ def header():
     ]
 
 
+DAY_ORDER = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+
+def part2_basic(log):
+    """Part 2: total attempts, failure rate, attempts by day of week, attempts per active user-day."""
+    # a. Total login attempts
+    total = len(log)
+
+    # b. Failure percentage
+    failures = int(log["Failed"].sum())
+    fail_pct = round(failures / total * 100, 2)
+
+    # c. Attempts by day of week (Monday to Sunday)
+    by_day = log["Date"].dt.day_name().value_counts().reindex(DAY_ORDER, fill_value=0)
+    days_in_range = (
+        pd.Series(log["Date"].unique()).dt.day_name().value_counts().reindex(DAY_ORDER, fill_value=0)
+    )
+
+    chart = CHARTS / "logins_by_day_of_week.png"
+    fig, ax = plt.subplots(figsize=(8, 4.5))
+    ax.bar(by_day.index, by_day.values, color="#4C72B0")
+    ax.set_title("Login attempts by day of week (May to Nov 2022)")
+    ax.set_ylabel("Login attempts")
+    ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:,.0f}"))
+    ax.spines[["top", "right"]].set_visible(False)
+    for x, v in zip(by_day.index, by_day.values):
+        ax.text(x, v, f"{v:,}", ha="center", va="bottom", fontsize=8)
+    fig.tight_layout()
+    fig.savefig(chart, dpi=120)
+    plt.close(fig)
+
+    # d. Average attempts per employee per active day.
+    #    Active day = a (UserName, Date) pair with at least one attempt.
+    #    Average = total attempts / number of such pairs (pooled across everyone).
+    user_days = log.groupby(["UserName", "Date"]).size()
+    per_active_day = round(total / len(user_days), 2)
+
+    lines = [
+        "## Part 2: Basic questions",
+        "",
+        f"**a. Total login attempts:** {total:,}",
+        "",
+        f"**b. Failed logins:** {failures:,} of {total:,} = **{fail_pct:.2f}%**",
+        "",
+        "**c. Login attempts by day of week**",
+        "",
+        "| Day | Attempts | Share | Calendar days in range | Avg attempts per calendar day |",
+        "|---|---:|---:|---:|---:|",
+    ]
+    for day in DAY_ORDER:
+        n, d = int(by_day[day]), int(days_in_range[day])
+        avg = f"{n / d:,.0f}" if d else "n/a"
+        lines.append(f"| {day} | {n:,} | {n / total * 100:.2f}% | {d} | {avg} |")
+    lines += [
+        f"| **Total** | **{total:,}** | 100.00% | {int(days_in_range.sum())} | |",
+        "",
+        f"![Login attempts by day of week](charts/{chart.name})",
+        "",
+        f"**d. Average login attempts per employee per active day:** **{per_active_day:.2f}**",
+        "",
+        f"Definition: an active day is a (UserName, Date) pair with at least one attempt. "
+        f"{total:,} attempts / {len(user_days):,} active user-days = {per_active_day:.2f}. "
+        f"Includes every username in the log ({log['UserName'].nunique():,}), "
+        f"including any not found in the employee file.",
+        "",
+    ]
+    return lines
+
+
 def main():
     CHARTS.mkdir(exist_ok=True)
     log = load_logins()
     emp = load_employees()
 
     lines = header()
-    # Each part's function appends its section here, e.g.:
-    # lines += part2_basic(log)
+    lines += part2_basic(log)
 
     FACTS.write_text("\n".join(lines) + "\n")
     print(f"Wrote {FACTS.name} ({len(log):,} login rows, {len(emp):,} employees)")
