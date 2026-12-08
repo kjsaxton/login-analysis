@@ -31,7 +31,7 @@ The agent's take:
 
 Your baseline/expectation and what the bot found:
 
-[What did you expect, and what did the bot compute?]
+I expected there to be much less logins on holidays, however the bot found that 4th of July had more attempts than a normal monday.
 
 The agent's take:
 - Agent's answer: [paste it]
