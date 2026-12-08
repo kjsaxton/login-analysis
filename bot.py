@@ -664,6 +664,166 @@ def part6_travel(log):
     ]
 
 
+LOCKOUT_FAILURES = 6   # more than 5 consecutive failures; a common lockout point is 5
+LOCKOUT_MINUTES = 30   # the failures, and the success after them, all fall within this window
+
+
+def failure_runs(log):
+    """One row per run of consecutive failed attempts by a user, with what came next."""
+    s = log.sort_values(["UserName", "Timestamp", "LogEntry"]).reset_index(drop=True)
+    run_id = ((s["Failed"] != s["Failed"].shift()) | (s["UserName"] != s["UserName"].shift())).cumsum()
+    runs = s.groupby(run_id).agg(
+        UserName=("UserName", "first"), Failed=("Failed", "first"), Failures=("Failed", "size"),
+        FirstFailure=("Timestamp", "min"), LastFailure=("Timestamp", "max"),
+        IPs=("IPAddress", "nunique"), Countries=("Country", "nunique"),
+    ).reset_index(drop=True)
+    # most common country in each run (fast: count per run/country, keep the largest)
+    cc = s.groupby([run_id, "Country"]).size().rename("n").reset_index()
+    cc = cc.sort_values(["n", "Country"], ascending=[False, True]).drop_duplicates(cc.columns[0])
+    runs["TopCountry"] = cc.set_index(cc.columns[0])["Country"].reindex(runs.index + 1).values
+    nxt = runs.shift(-1)
+    runs["EndsInSuccess"] = (nxt["UserName"] == runs["UserName"]) & (nxt["Failed"] == False)  # noqa: E712
+    runs["SuccessTime"] = nxt["FirstFailure"].where(runs["EndsInSuccess"])
+    runs["SuccessCountry"] = nxt["TopCountry"].where(runs["EndsInSuccess"])
+    runs = runs[runs["Failed"]].drop(columns="Failed")
+    runs["FailureSpanMin"] = ((runs["LastFailure"] - runs["FirstFailure"]).dt.total_seconds() / 60).round(2)
+    # null when the run is never followed by a success (null is not zero)
+    runs["SecondsToSuccess"] = (runs["SuccessTime"] - runs["LastFailure"]).dt.total_seconds()
+    return runs
+
+
+def part7_lockout(log):
+    """Open-ended check: is there any sign of an account-lockout control?
+
+    A lockout control would stop a user after a handful of wrong passwords in a
+    short window. Exceptions: LOCKOUT_FAILURES+ consecutive failures within
+    LOCKOUT_MINUTES, followed by a success within LOCKOUT_MINUTES of the last one.
+    """
+    runs = failure_runs(log)
+    window = LOCKOUT_MINUTES * 60
+    exc = runs[
+        (runs["Failures"] >= LOCKOUT_FAILURES)
+        & (runs["FailureSpanMin"] <= LOCKOUT_MINUTES)
+        & (runs["SecondsToSuccess"] <= window)
+    ].sort_values(["Failures", "FirstFailure"], ascending=[False, True])
+    out = exc.copy()
+    for col in ("FirstFailure", "LastFailure", "SuccessTime"):
+        out[col] = out[col].dt.strftime("%Y-%m-%d %H:%M:%S")
+    out["SecondsToSuccess"] = out["SecondsToSuccess"].astype(int)
+    path = save_csv(out, "lockout_exceptions.csv")
+
+    ended = runs[runs["EndsInSuccess"]]
+    long_any = runs[runs["Failures"] >= LOCKOUT_FAILURES]
+    biggest = runs.sort_values("Failures", ascending=False).head(3)
+
+    # Chart: how many failures came right before each success (log-scale counts)
+    chart = CHARTS / "failures_before_success.png"
+    cap = 17  # longer runs (EJeanneau51's 8,444) share one bar so the axis stays readable
+    binned = ended["Failures"].clip(upper=cap)
+    counts = binned.value_counts().sort_index()
+    labels = [f"{n}+" if n == cap else str(n) for n in counts.index]
+    fig, ax = plt.subplots(figsize=(9, 4.8))
+    colors = ["#C44E52" if n >= LOCKOUT_FAILURES else "#4C72B0" for n in counts.index]
+    pos = range(len(counts))
+    ax.bar(pos, counts.values, color=colors)
+    ax.set_yscale("log")
+    cut = list(counts.index).index(LOCKOUT_FAILURES) - 0.5
+    ax.axvline(cut, color="#333333", linestyle="--", linewidth=1)
+    ax.text(cut + 0.15, counts.max() * 0.5,
+            f"typical lockout point: {LOCKOUT_FAILURES - 1} failures\n"
+            f"red = a success was still allowed after more", fontsize=8, color="#333333")
+    for x, v in zip(pos, counts.values):
+        ax.text(x, v, f"{v:,}", ha="center", va="bottom", fontsize=7)
+    ax.set_xticks(list(pos))
+    ax.set_xticklabels(labels)
+    ax.set_xlabel("Consecutive failed attempts immediately before a successful login")
+    ax.set_ylabel("Number of successful logins (log scale)")
+    ax.set_title("How many wrong passwords came before each successful login")
+    ax.spines[["top", "right"]].set_visible(False)
+    fig.tight_layout()
+    fig.savefig(chart, dpi=120, metadata={"Software": None})
+    plt.close(fig)
+
+    # The "checked and found normal" companion numbers
+    hour = log["Timestamp"].dt.hour
+    late = log[hour < 5]
+    ip_users = log.groupby("IPAddress")["UserName"].nunique()
+    per_day = log.groupby(["UserName", "Date"]).size()
+    ratio = per_day / per_day.groupby(level=0).transform("median")
+    sec0 = (log["Timestamp"].dt.second == 0).mean() * 100
+
+    top_users = (
+        exc.groupby("UserName").agg(Exceptions=("Failures", "size"), LongestRun=("Failures", "max"),
+                                    FastestSecondsToSuccess=("SecondsToSuccess", "min"))
+        .reset_index().sort_values("Exceptions", ascending=False).head(10)
+    )
+    top_users["FastestSecondsToSuccess"] = top_users["FastestSecondsToSuccess"].astype(int)
+    examples = out.head(5)[["UserName", "Failures", "FirstFailure", "LastFailure",
+                            "FailureSpanMin", "SecondsToSuccess", "IPs"]]
+    big = biggest.assign(
+        FirstFailure=biggest["FirstFailure"].dt.strftime("%Y-%m-%d %H:%M"),
+        LastFailure=biggest["LastFailure"].dt.strftime("%Y-%m-%d %H:%M"),
+        NextSuccess=biggest["SuccessTime"].dt.strftime("%Y-%m-%d %H:%M"),
+    )[["UserName", "Failures", "FirstFailure", "LastFailure", "IPs", "Countries", "TopCountry",
+       "NextSuccess", "SuccessCountry"]]
+    by_id = log.sort_values("LogEntry")
+    backwards = by_id[by_id["Timestamp"].diff().dt.total_seconds() < 0]
+
+    return [
+        "## Part 7: Open-ended review",
+        "",
+        "### Account lockout: is there any sign one exists?",
+        "",
+        f"Rule: an exception is a run of **{LOCKOUT_FAILURES}+ consecutive failed attempts** by one "
+        f"user within **{LOCKOUT_MINUTES} minutes**, followed by a **successful** login within "
+        f"{LOCKOUT_MINUTES} minutes of the last failure. A working lockout after "
+        f"{LOCKOUT_FAILURES - 1} failures would make these impossible.",
+        "",
+        f"- Failure runs in the log: {len(runs):,}; {len(ended):,} end in a success.",
+        f"- Runs of {LOCKOUT_FAILURES}+ failures (any time span): {len(long_any):,} by "
+        f"{long_any['UserName'].nunique()} users; {int(long_any['EndsInSuccess'].sum()):,} of them "
+        f"end in a success.",
+        f"- **Exceptions under the rule: {len(exc):,}**, by **{exc['UserName'].nunique()} users**. "
+        f"Median time from last failure to success: {exc['SecondsToSuccess'].median():.0f} seconds. "
+        f"{int((exc['IPs'] == 1).sum()):,} of {len(exc):,} came from a single IP address. "
+        f"Full list in [`{path.name}`]({path.name}).",
+        "",
+        "Longest exception runs:",
+        "",
+        *md_table(examples),
+        "",
+        "Users with the most exceptions:",
+        "",
+        *md_table(top_users),
+        "",
+        "Longest failure runs of all (no lockout stopped these either). NextSuccess is the "
+        "user's next successful login, and SuccessCountry where it came from:",
+        "",
+        *md_table(big),
+        "",
+        "![Failures before each successful login](charts/failures_before_success.png)",
+        "",
+        "### Also checked, found normal or already covered",
+        "",
+        f"- **Time of day:** no attempts between midnight and 4 am; all {len(late):,} attempts "
+        f"before 5 am are by {', '.join(sorted(late['UserName'].unique()))} (July 4, see Part 5).",
+        f"- **Shared IPs:** {int((ip_users >= 200).sum())} IP addresses are each used by 200+ "
+        f"users (max {ip_users.max()}), consistent with office or VPN gateways.",
+        f"- **Volume vs. own normal:** {int((ratio >= 5).sum()):,} user-days are 5x or more that "
+        f"user's median daily attempts; the largest is "
+        f"{ratio.idxmax()[0]} on {ratio.idxmax()[1]:%Y-%m-%d} at {ratio.max():,.0f}x (Part 5). "
+        f"The rest top out near {ratio.drop(ratio.idxmax()).max():.0f}x.",
+        f"- **Scripted timing:** {sec0:.2f}% of attempts land on :00 seconds (1.67% expected "
+        f"by chance).",
+        f"- **LogEntry order vs. time:** {len(backwards):,} records have an earlier timestamp than "
+        f"the record numbered just before them, all by "
+        f"{', '.join(sorted(backwards['UserName'].unique())) or 'nobody'} on "
+        f"{', '.join(sorted(backwards['Date'].dt.strftime('%Y-%m-%d').unique())) or '-'}: "
+        f"that day's numbering does not follow clock order. Everywhere else LogEntry and time agree.",
+        "",
+    ]
+
+
 def main():
     CHARTS.mkdir(exist_ok=True)
     log = load_logins()
@@ -680,6 +840,7 @@ def main():
     lines += part4_deletion_candidates(log, emp)
     lines += part5_holidays(log)
     lines += part6_travel(log)
+    lines += part7_lockout(log)
 
     FACTS.write_text("\n".join(lines) + "\n")
     print(f"Wrote {FACTS.name} ({len(log):,} login rows, {len(emp):,} employees)")

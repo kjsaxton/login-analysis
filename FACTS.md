@@ -239,3 +239,56 @@ Other thresholds, for comparison:
 
 ![Distance vs. time between consecutive U.S. logins](charts/travel_distance_vs_time.png)
 
+## Part 7: Open-ended review
+
+### Account lockout: is there any sign one exists?
+
+Rule: an exception is a run of **6+ consecutive failed attempts** by one user within **30 minutes**, followed by a **successful** login within 30 minutes of the last failure. A working lockout after 5 failures would make these impossible.
+
+- Failure runs in the log: 188,075; 187,981 end in a success.
+- Runs of 6+ failures (any time span): 338 by 112 users; 337 of them end in a success.
+- **Exceptions under the rule: 200**, by **79 users**. Median time from last failure to success: 18 seconds. 200 of 200 came from a single IP address. Full list in [`lockout_exceptions.csv`](lockout_exceptions.csv).
+
+Longest exception runs:
+
+| UserName | Failures | FirstFailure | LastFailure | FailureSpanMin | SecondsToSuccess | IPs |
+|---|---|---|---|---|---|---|
+| ABragger43 | 11 | 2022-06-23 06:58:22 | 2022-06-23 07:01:49 | 3.45 | 19 | 1 |
+| MVedeniktov67 | 11 | 2022-09-29 14:15:10 | 2022-09-29 14:20:14 | 5.07 | 4 | 1 |
+| EMaclaine19 | 9 | 2022-05-13 10:15:49 | 2022-05-13 10:18:24 | 2.58 | 28 | 1 |
+| MVedeniktov67 | 9 | 2022-08-01 17:39:44 | 2022-08-01 17:41:36 | 1.87 | 7 | 1 |
+| FGoult65 | 9 | 2022-08-15 07:46:43 | 2022-08-15 07:50:02 | 3.32 | 25 | 1 |
+
+Users with the most exceptions:
+
+| UserName | Exceptions | LongestRun | FastestSecondsToSuccess |
+|---|---|---|---|
+| ABragger43 | 19 | 11 | 5 |
+| LEvennett22 | 12 | 8 | 6 |
+| AAkett29 | 9 | 7 | 15 |
+| EDoveston85 | 9 | 9 | 3 |
+| EMaclaine19 | 8 | 9 | 4 |
+| TCrewdson19 | 8 | 7 | 8 |
+| JMace47 | 7 | 7 | 8 |
+| CFilyakov36 | 6 | 6 | 6 |
+| MVedeniktov67 | 6 | 11 | 4 |
+| DElson29 | 5 | 7 | 5 |
+
+Longest failure runs of all (no lockout stopped these either). NextSuccess is the user's next successful login, and SuccessCountry where it came from:
+
+| UserName | Failures | FirstFailure | LastFailure | IPs | Countries | TopCountry | NextSuccess | SuccessCountry |
+|---|---|---|---|---|---|---|---|---|
+| EJeanneau51 | 8,444 | 2022-07-04 04:11 | 2022-07-04 06:31 | 100 | 1 | North Korea | 2022-07-04 08:24 | United States |
+| Admin | 1,277 | 2022-05-01 10:13 | 2022-11-30 19:14 | 330 | 42 | China |  |  |
+| ABragger43 | 16 | 2022-08-23 07:47 | 2022-08-24 06:55 | 2 | 1 | United States | 2022-08-24 06:55 | United States |
+
+![Failures before each successful login](charts/failures_before_success.png)
+
+### Also checked, found normal or already covered
+
+- **Time of day:** no attempts between midnight and 4 am; all 2,940 attempts before 5 am are by EJeanneau51 (July 4, see Part 5).
+- **Shared IPs:** 17 IP addresses are each used by 200+ users (max 274), consistent with office or VPN gateways.
+- **Volume vs. own normal:** 364 user-days are 5x or more that user's median daily attempts; the largest is EJeanneau51 on 2022-07-04 at 469x (Part 5). The rest top out near 12x.
+- **Scripted timing:** 1.64% of attempts land on :00 seconds (1.67% expected by chance).
+- **LogEntry order vs. time:** 88 records have an earlier timestamp than the record numbered just before them, all by EJeanneau51 on 2022-07-04: that day's numbering does not follow clock order. Everywhere else LogEntry and time agree.
+
