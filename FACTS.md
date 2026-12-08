@@ -212,3 +212,30 @@ Full comparison (including baseline day counts and users) in [`holiday_summary.c
 
 ![Holiday login attempts vs. baselines](charts/holiday_vs_baseline.png)
 
+## Part 6: Travel distance
+
+Each U.S. login attempt is paired with the same user's previous U.S. attempt (1,281,988 pairs). Distance = great-circle (haversine) miles between the two latitude/longitude points; time = hours between the two timestamps; implied speed = miles / hours.
+
+**Expectation:** consecutive logins should be close together, or far apart only if there was enough time to drive. 99.9% of pairs are within 61 miles, so moves under 100 miles are treated as normal location imprecision.
+
+**Flag rule:** 100+ miles apart AND implied speed above 60 mph (the user could not have driven it), or 100+ miles with 0 hours between.
+
+**Flagged pairs: 47**, by 2 user(s). **On the same day: 0.** (Across all 1,281,988 pairs, 0 same-day pairs show any change of location at all.) Full list in [`distance_flags.csv`](distance_flags.csv).
+
+| UserName | Pairs | States | MinMiles | MaxMiles | MinHours | MaxMPH |
+|---|---|---|---|---|---|---|
+| MPiddlesden66 | 46 | California, Illinois | 1,761.80 | 1,788.40 | 8.12 | 219.40 |
+| DGrose49 | 1 | Kansas | 491.80 | 491.80 | 8.11 | 60.60 |
+
+Location-data note: 20,814 U.S. attempts sit at exactly (38.0, -97.0), a generic "somewhere in the U.S." point near the center of the country that IP-geolocation services use when they cannot place an address. 1 flagged pair(s) have one end at that point.
+
+Other thresholds, for comparison:
+
+| Rule | FlaggedPairs | Users | SameDay |
+|---|---|---|---|
+| Implied speed > 500 mph | 0 | 0 | 0 |
+| **100+ miles AND > 60 mph (used)** | 47 | 2 | 0 |
+| 100+ miles within 24 hours | 658 | 22 | 0 |
+
+![Distance vs. time between consecutive U.S. logins](charts/travel_distance_vs_time.png)
+
