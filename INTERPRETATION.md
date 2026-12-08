@@ -34,18 +34,63 @@ Your baseline/expectation and what the bot found:
 I expected there to be much less logins on holidays, however the bot found that 4th of July had more attempts than a normal monday.
 
 The agent's take:
-- Agent's answer: [paste it]
-- Do you agree? [yes/no, and why or why not]
+- Agent's answer: Independence Day (2022-07-04) is the outlier. The other three holidays look like what you'd expect. Memorial Day, Labor Day and Thanksgiving each ran at about 2% of the workday baseline, with 114 to 124 distinct users and failure rates of 18 to 23%, close to the roughly 19% baseline.
+
+July 4 breaks the pattern in three ways:
+
+Volume: 8,533 attempts, which is 103.8% of a normal workday and about 6.4 times the weekend baseline. Most holidays here ran at 2% of a workday.
+Few users: only 73 distinct users, against about 418 on a normal workday.
+Failures: a 99.12% failure rate, against about 19% normally. That leaves roughly 75 successful logins out of 8,533.
+
+Many failed attempts from few usernames on a day when almost no one is working looks like automated credential guessing (brute force, password spraying or credential stuffing), not employees. I'd investigate it in this order:
+
+Concentration: count attempts per username and per IP address. A handful of IPs or usernames carrying thousands of attempts points to a single attacker or script.
+Origin: look at the country, state and latitude/longitude of the failures. Compare them with where employees normally log in from, and look for one source or many (a botnet).
+Targets: separate usernames that belong to employees from those that don't, using a left join from the log to the employee data. Guessed names that match no employee suggest enumeration. Look at ex-employees too, since a terminated account that still works would be a serious finding.
+The ~75 successes: find which accounts they were, what IPs they came from, and whether they came after long runs of failures on the same account. Those would be possible compromises. I'd then follow those accounts' activity on July 5 and later.
+Timing: plot attempts by hour. A flat, round-the-clock pattern or a tight burst means automation. A human-like daytime curve would point elsewhere.
+Your audit question: check whether any LogEntry gaps fall on or near July 4, and which usernames succeeded around them. If the attack and the deleted records line up, that changes how much weight to put on any one employee being the deleter.
+
+My read is only that this day deserves scrutiny. The summary can't tell us who was behind it, or whether it was malicious or something benign like a misconfigured integration retrying with bad credentials. The per-IP and per-user breakdown would settle that fastest.
+- Do you agree? I do agree, based off of past charts the assumption that these were failed logins by non-employees.
 
 ## Part 6 — Travel distance
 
-Your threshold and what the bot flagged:
+Your threshold and what the bot flagged: 
 
 [What threshold or rule did you use, and how many pairs did it flag?]
+Rule: a pair is flagged if two consecutive US logins by the same user are 100 miles or more apart and the implied speed is over 60 mph, meaning the user couldn't have driven it.
 
+Result: 47 flagged pairs, 0 on the same day.
 The agent's take:
-- Agent's answer: [paste it]
+- Agent's answer: What separates the two groups
+
+A flagged pair is probably explainable when:
+
+The distance comes from the data, such as a state label that doesn't match its own coordinates, or round-number coordinates that look like a coarse fallback.
+The gap leaves enough time to travel (a long gap, and only a few crossings).
+The user then stays in the new place instead of snapping back.
+The IPs belong to a known VPN or corporate range and always map to the same fixed point.
+
+A pair is worth investigating when:
+
+The implied speed is beyond any real trip (the 8-hour crossings here).
+The user shuttles A→B→A→B over weeks instead of relocating.
+Failures are mixed in, especially a failure on arrival.
+Two distinct IP pools alternate on the same account.
+HR or travel records can't corroborate the movement.
+
+Three calls
+
+DGrose49, entries 6248846 → 6249170: dismiss as data noise. Both rows are labeled Kansas. The first has coordinates for Champaign, Illinois, which contradicts its own state, and the second is a round 38.0, -97.0. The 491.8 miles comes from bad coordinates, not movement. Even taken at face value, 60.6 mph over 8 hours is feasible. I'd fix the flag logic to skip pairs where the state matches or the coordinates are placeholders.
+MPiddlesden66, 5324631 → 5324938 (June 16–17): investigate, high priority. This is 1,782 miles in 8.1 hours, or 219 mph. The user was logged in at 23:46 in Illinois and at 07:53 in California, with no realistic way to fly between them. The second login was a failure from 173.230.116.243. A failure on arrival fits someone else using the account, or a credential problem on a second device.
+MPiddlesden66, 6283303 → 6291573 (Nov 22–23): explainable alone, but I wouldn't clear it. At 23.9 hours and 75 mph it looks like an ordinary flight the day before Thanksgiving. It is one of about 46 Illinois↔California crossings by the same user, though. That is nearly the whole file, and it runs from May through November. Real travel doesn't repeat like that, so the finding is the pattern, not this pair.
+
+In the pattern, every crossing happens overnight and never within a day, and the shortest gap is 8.1 hours. The Illinois side uses many rotating addresses. The California side includes four adjacent 173.230.116.x addresses that share identical coordinates, which looks like one provider, office or VPN block. I'd run an ASN/WHOIS lookup on those before drawing conclusions. The most likely explanations are a shared or compromised account, or a VPN or remote-access setup. I can't tell which from this file.
+
+One assumption to check: the Hours column is only meaningful if all timestamps use the same timezone. A 2-hour Illinois/California mismatch wouldn't change the conclusions, but it's worth confirming.
 - Do you agree? [yes/no, and why or why not]
+  I agree with everything except that Dgrose49 should be dismissed as data noise.
 
 ## Part 7 — What we found on our own
 
