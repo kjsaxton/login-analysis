@@ -146,3 +146,51 @@ Failures by country:
 | Philippines | 1 |
 | Vietnam | 1 |
 
+## Part 4: Data integrity
+
+### Missing LogEntry numbers
+
+LogEntry runs from 5,042,020 to 6,334,638: 1,292,619 numbers expected, 1,292,180 present. **439 missing**, in 418 separate gaps (399 of size 1, 17 of size 2, 2 of size 3). Full list (sorted ascending) in [`missing_log_entries.csv`](missing_log_entries.csv).
+
+The gaps fall on only **13 days**. A gap's day and time are those of the last record *before* it (the deletion happened after that record was written).
+
+| GapDay | Gaps | MissingIDs | FirstGapAfter | LastGapAfter |
+|---|---|---|---|---|
+| 2022-05-28 (Sat) | 34 | 36 | 11:59:03 | 20:27:41 |
+| 2022-05-30 (Mon) | 1 | 1 | 15:06:30 | 15:06:30 |
+| 2022-05-31 (Tue) | 19 | 20 | 11:52:16 | 15:16:33 |
+| 2022-06-01 (Wed) | 53 | 56 | 11:50:34 | 23:44:36 |
+| 2022-06-02 (Thu) | 32 | 32 | 11:52:09 | 18:52:00 |
+| 2022-06-07 (Tue) | 31 | 32 | 11:54:44 | 19:00:00 |
+| 2022-08-02 (Tue) | 24 | 24 | 11:49:19 | 17:13:45 |
+| 2022-08-03 (Wed) | 42 | 44 | 11:58:49 | 21:29:07 |
+| 2022-08-04 (Thu) | 58 | 63 | 11:51:15 | 23:47:45 |
+| 2022-08-05 (Fri) | 11 | 12 | 11:57:09 | 13:43:50 |
+| 2022-08-06 (Sat) | 15 | 16 | 11:56:52 | 15:04:17 |
+| 2022-08-08 (Mon) | 57 | 59 | 11:57:48 | 23:57:23 |
+| 2022-08-09 (Tue) | 41 | 44 | 11:49:52 | 20:59:02 |
+
+### Who had the opportunity to delete them
+
+Test: on each gap day, list every username with a successful login before that day's first gap; keep only usernames on every day's list. Per-day lists hold 79–374 usernames.
+
+**Usernames present before the first gap on all 13 gap days:** `ABovaird72`
+
+`ABovaird72` = Alena Bovaird, StartDate 2019-11-15, still employed.
+
+| GapDay | UserFirstSuccess | FirstGapAfter | UserSuccessesThatDay | UsersInPool |
+|---|---|---|---|---|
+| 2022-05-28 (Sat) | 06:54:01 | 11:59:03 | 74 | 81 |
+| 2022-05-30 (Mon) | 14:38:17 | 15:06:30 | 1 | 79 |
+| 2022-05-31 (Tue) | 06:49:28 | 11:52:16 | 64 | 349 |
+| 2022-06-01 (Wed) | 07:03:15 | 11:50:34 | 60 | 358 |
+| 2022-06-02 (Thu) | 06:54:50 | 11:52:09 | 44 | 331 |
+| 2022-06-07 (Tue) | 06:54:26 | 11:54:44 | 29 | 362 |
+| 2022-08-02 (Tue) | 06:52:35 | 11:49:19 | 70 | 338 |
+| 2022-08-03 (Wed) | 06:48:51 | 11:58:49 | 34 | 363 |
+| 2022-08-04 (Thu) | 06:53:00 | 11:51:15 | 63 | 351 |
+| 2022-08-05 (Fri) | 06:51:21 | 11:57:09 | 44 | 360 |
+| 2022-08-06 (Sat) | 06:51:39 | 11:56:52 | 62 | 92 |
+| 2022-08-08 (Mon) | 06:53:36 | 11:57:48 | 31 | 374 |
+| 2022-08-09 (Tue) | 06:49:11 | 11:49:52 | 40 | 345 |
+

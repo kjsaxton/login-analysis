@@ -326,6 +326,104 @@ def part3_non_employees(log, emp):
     ]
 
 
+def part4_missing_entries(log):
+    """Every LogEntry number missing from the otherwise consecutive sequence."""
+    ids = log["LogEntry"].sort_values().reset_index(drop=True)
+    expected = pd.RangeIndex(ids.min(), ids.max() + 1)
+    missing = pd.DataFrame({"MissingLogEntry": expected.difference(ids)})
+    path = save_csv(missing, "missing_log_entries.csv")
+
+    gaps = gap_rows(log)
+    sizes = gaps["GapSize"].value_counts().sort_index()
+    by_day = (
+        gaps.groupby("GapDay")
+        .agg(Gaps=("GapSize", "size"), MissingIDs=("GapSize", "sum"),
+             FirstGapAfter=("PrevTime", "min"), LastGapAfter=("PrevTime", "max"))
+        .reset_index()
+    )
+    by_day["FirstGapAfter"] = by_day["FirstGapAfter"].dt.strftime("%H:%M:%S")
+    by_day["LastGapAfter"] = by_day["LastGapAfter"].dt.strftime("%H:%M:%S")
+    by_day["GapDay"] = by_day["GapDay"].dt.strftime("%Y-%m-%d (%a)")
+
+    return [
+        "## Part 4: Data integrity",
+        "",
+        "### Missing LogEntry numbers",
+        "",
+        f"LogEntry runs from {ids.min():,} to {ids.max():,}: {len(expected):,} numbers expected, "
+        f"{len(ids):,} present. **{len(missing):,} missing**, in {len(gaps):,} separate gaps "
+        f"({', '.join(f'{n} of size {k}' for k, n in sizes.items())}). "
+        f"Full list (sorted ascending) in [`{path.name}`]({path.name}).",
+        "",
+        f"The gaps fall on only **{len(by_day)} days**. A gap's day and time are those of the "
+        "last record *before* it (the deletion happened after that record was written).",
+        "",
+        *md_table(by_day),
+        "",
+    ]
+
+
+def gap_rows(log):
+    """One row per gap: size, and the timestamp of the record just before it."""
+    srt = log.sort_values("LogEntry").reset_index(drop=True)
+    size = srt["LogEntry"].diff() - 1
+    prev_time = srt["Timestamp"].shift(1)
+    gaps = pd.DataFrame({"GapSize": size, "PrevTime": prev_time})[size > 0]
+    gaps["GapSize"] = gaps["GapSize"].astype(int)
+    gaps["GapDay"] = gaps["PrevTime"].dt.normalize()
+    return gaps
+
+
+def part4_deletion_candidates(log, emp):
+    """Opportunity test: who was logged in before records started vanishing, on every gap day?
+
+    For each gap day, take everyone with a SUCCESSFUL login before that day's
+    first gap, then intersect those sets across all gap days. The log cannot show
+    who deleted anything; this only narrows down who had the opportunity every time.
+    """
+    gaps = gap_rows(log)
+    first_gap = gaps.groupby("GapDay")["PrevTime"].min()
+    ok = log[~log["Failed"]]
+
+    candidates = None
+    pool = {}
+    for day, t in first_gap.items():
+        users = set(ok.loc[(ok["Date"] == day) & (ok["Timestamp"] <= t), "UserName"])
+        pool[day] = len(users)
+        candidates = users if candidates is None else candidates & users
+    candidates = sorted(candidates)
+
+    lines = [
+        "### Who had the opportunity to delete them",
+        "",
+        "Test: on each gap day, list every username with a successful login before that day's "
+        "first gap; keep only usernames on every day's list. "
+        f"Per-day lists hold {min(pool.values())}–{max(pool.values())} usernames.",
+        "",
+        f"**Usernames present before the first gap on all {len(first_gap)} gap days:** "
+        + (", ".join(f"`{u}`" for u in candidates) if candidates else "none"),
+        "",
+    ]
+    for u in candidates:
+        e = emp[emp["UserName"] == u]
+        if len(e):
+            r = e.iloc[0]
+            status = "still employed" if pd.isna(r["EndDate"]) else f"EndDate {r['EndDate']:%Y-%m-%d}"
+            lines.append(f"`{u}` = {r['FirstName']} {r['LastName']}, StartDate {r['StartDate']:%Y-%m-%d}, {status}.")
+        else:
+            lines.append(f"`{u}` is not in the employee file.")
+        mine = ok[ok["UserName"] == u].groupby("Date")["Timestamp"].agg(["min", "size"])
+        t = pd.DataFrame({
+            "GapDay": first_gap.index.strftime("%Y-%m-%d (%a)"),
+            "UserFirstSuccess": mine["min"].reindex(first_gap.index).dt.strftime("%H:%M:%S").values,
+            "FirstGapAfter": first_gap.dt.strftime("%H:%M:%S").values,
+            "UserSuccessesThatDay": mine["size"].reindex(first_gap.index).astype("Int64").values,
+            "UsersInPool": [pool[d] for d in first_gap.index],
+        })
+        lines += ["", *md_table(t), ""]
+    return lines
+
+
 def main():
     CHARTS.mkdir(exist_ok=True)
     log = load_logins()
@@ -338,6 +436,8 @@ def main():
     lines += part3_post_termination(log, emp)
     lines += part3_inactive(log, emp)
     lines += part3_non_employees(log, emp)
+    lines += part4_missing_entries(log)
+    lines += part4_deletion_candidates(log, emp)
 
     FACTS.write_text("\n".join(lines) + "\n")
     print(f"Wrote {FACTS.name} ({len(log):,} login rows, {len(emp):,} employees)")
