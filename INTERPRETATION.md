@@ -1,6 +1,6 @@
 # Findings and Interpretation
 
-**Course/NetID:** [fill in, e.g. "ACC 625, jsmith22"]
+**Course/NetID:** Acc 625, kjsaxton
 
 This file is entirely yours — `bot.py` never reads or writes it. `FACTS.md`, the CSVs, and the charts are the computed half of this lab; this file is the judgment half. Replace every bracketed placeholder below with your actual answer. A few sentences per item is normally enough.
 
@@ -11,11 +11,11 @@ Yes it makes sense the number of login attempts drop on the weekend which is exp
 ## Part 3 — The failure-rate list
 
 [What did you notice at the very top of the username failure-rate ranking, and why is it suspicious?]
-The username is admin, this is suspicious because it is the highest failure rate and not the username of an employee.
+The username is admin, this is suspicious because it is the highest failure rate (100%) and not the username of an employee.
 **Post-termination logins:** [A sentence or two describing what you found.]
 
 **Inactive accounts (30+ days, not terminated):** [A sentence or two describing what you found.]
-Two employees that are not fired, AFilon70 and EJeanneau51, have not logged in in 30+ days despite working for the company.
+Two employees that are not terminated, AFilon70 and EJeanneau51, have not logged in in 30+ days despite working for the company.
 **Non-employee logins:** [A sentence or two describing what you found.]
 From the non employee logins China has the most with 220.
 ## Part 4 — Who deleted the records
@@ -24,7 +24,14 @@ Your candidate and one-sentence reasoning:
 
 Alena Bovaird, because her username, ABovaird72, is present before the first gap on all 13 gap days and she is still employed.
 The agent's take:
-- Agent's answer:ABovaird72 appears in the log before the first gap on all 13 gap days, so she was active in the system at the time the missing entries were removed on every one of those days, and she remains employed, so she can still be interviewed and her access reviewed. This makes her a priority lead for follow-up, not a conclusion, because presence in the log shows opportunity and not that she deleted anything.
+- Agent's answer:Two-sentence justification:
+ABovaird72 appears in the log before the first gap on all 13 gap days, so she was active in the system at the time the missing entries were removed on every one of those days, and she remains employed, so she can still be interviewed and her access reviewed. This makes her a priority lead for follow-up, not a conclusion, because presence in the log shows opportunity and not that she deleted anything.
+
+One additional test: a base-rate comparison.
+For every username in the log, count how many of the 13 gap days it appears before the first gap, using only users who were employed on those days (join to the employee data by UserName, with a left join from the log so non-employee usernames stay visible). A skeptical manager's first objection will be that most active employees probably show up before the gap on most days. If many users also score 13 of 13, her pattern is not distinctive. If she is one of a few, or the only one, the lead is much stronger. As a tiebreaker, compare each user's last successful login before each gap, since the closest one is more telling than mere presence earlier that day.
+
+Before running it, I'd confirm what "first gap" means. If it means the first gap on each day, define the cutoff per day. If it means the first gap in the whole log, only one day's data sits before it, and the test needs to be rebuilt around that.
+
 - Do you agree? Yes I agree for the most part, as I am aware it is not a conclusion, but I am pretty confident that she is the top candidate.
 
 ## Part 5 — Holidays
