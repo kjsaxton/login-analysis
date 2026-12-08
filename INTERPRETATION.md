@@ -22,11 +22,10 @@ From the non employee logins China has the most with 220.
 
 Your candidate and one-sentence reasoning:
 
-[Your answer and reasoning.]
-
+Alena Bovaird, because her username, ABovaird72, is present before the first gap on all 13 gap days and she is still employed.
 The agent's take:
-- Agent's answer: [paste it]
-- Do you agree? [yes/no, and why or why not]
+- Agent's answer:ABovaird72 appears in the log before the first gap on all 13 gap days, so she was active in the system at the time the missing entries were removed on every one of those days, and she remains employed, so she can still be interviewed and her access reviewed. This makes her a priority lead for follow-up, not a conclusion, because presence in the log shows opportunity and not that she deleted anything.
+- Do you agree? Yes I agree for the most part, as I am aware it is not a conclusion, but I am pretty confident that she is the top candidate.
 
 ## Part 5 — Holidays
 
