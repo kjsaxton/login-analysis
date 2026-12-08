@@ -194,3 +194,21 @@ Test: on each gap day, list every username with a successful login before that d
 | 2022-08-08 (Mon) | 06:53:36 | 11:57:48 | 31 | 374 |
 | 2022-08-09 (Tue) | 06:49:11 | 11:49:52 | 40 | 345 |
 
+## Part 5: Holidays
+
+Expectation: the company is closed, so each holiday should be far below a normal workday and roughly at or below a weekend day.
+
+- **Workday baseline**: mean attempts on the same weekday within 4 weeks before and after the holiday, excluding the four holidays and days outside the data (May 1 to Nov 30, so Thanksgiving's baseline has only the Thursdays before it).
+- **Weekend baseline**: mean attempts per Saturday/Sunday in the same window.
+
+| Holiday | Date | Weekday | ActualAttempts | WorkdayBaseline | ActualPctOfWorkday | WeekendBaseline | ActualPctOfWeekend | DistinctUsers | FailureRatePct | WorkdayBaselineFailureRatePct |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Memorial Day | 2022-05-30 | Monday | 164 | 8,221.90 | 2.00 | 1,415.20 | 11.60 | 114 | 18.29 | 19.62 |
+| Independence Day | 2022-07-04 | Monday | 8,533 | 8,218.40 | 103.80 | 1,331.10 | 641.00 | 73 | 99.12 | 19.44 |
+| Labor Day | 2022-09-05 | Monday | 169 | 7,943.00 | 2.10 | 1,361.70 | 12.40 | 119 | 17.75 | 19.10 |
+| Thanksgiving | 2022-11-24 | Thursday | 180 | 8,453.00 | 2.10 | 1,363.20 | 13.20 | 124 | 22.78 | 19.36 |
+
+Full comparison (including baseline day counts and users) in [`holiday_summary.csv`](holiday_summary.csv).
+
+![Holiday login attempts vs. baselines](charts/holiday_vs_baseline.png)
+

@@ -424,6 +424,101 @@ def part4_deletion_candidates(log, emp):
     return lines
 
 
+HOLIDAYS = {
+    "Memorial Day": "2022-05-30",
+    "Independence Day": "2022-07-04",
+    "Labor Day": "2022-09-05",
+    "Thanksgiving": "2022-11-24",
+}
+BASELINE_WEEKS = 4  # look this many weeks before and after each holiday
+
+
+def part5_holidays(log):
+    """Holiday logins vs two baselines.
+
+    Workday baseline: mean attempts on the SAME weekday within +/- BASELINE_WEEKS
+    weeks, excluding the holiday itself and the other holidays (and only days
+    inside the data range). Closed-day baseline: mean attempts on Saturdays and
+    Sundays in the same window.
+    """
+    daily = log.groupby("Date").agg(
+        Attempts=("LogEntry", "size"), Users=("UserName", "nunique"), FailRate=("Failed", "mean")
+    )
+    hol_dates = pd.to_datetime(list(HOLIDAYS.values()))
+    window = pd.Timedelta(weeks=BASELINE_WEEKS)
+
+    rows = []
+    for name, d in HOLIDAYS.items():
+        d = pd.Timestamp(d)
+        near = daily[(daily.index >= d - window) & (daily.index <= d + window) & ~daily.index.isin(hol_dates)]
+        same = near[near.index.dayofweek == d.dayofweek]
+        wknd = near[near.index.dayofweek >= 5]
+        actual = int(daily["Attempts"].get(d, 0))
+        rows.append({
+            "Holiday": name,
+            "Date": d,
+            "Weekday": d.day_name(),
+            "ActualAttempts": actual,
+            "WorkdayBaseline": round(same["Attempts"].mean(), 1),
+            "WorkdayBaselineDays": len(same),
+            "ActualPctOfWorkday": round(actual / same["Attempts"].mean() * 100, 1),
+            "WeekendBaseline": round(wknd["Attempts"].mean(), 1),
+            "WeekendBaselineDays": len(wknd),
+            "ActualPctOfWeekend": round(actual / wknd["Attempts"].mean() * 100, 1),
+            "DistinctUsers": int(daily["Users"].get(d, 0)),
+            "WorkdayBaselineUsers": round(same["Users"].mean(), 1),
+            "FailureRatePct": round(daily["FailRate"].get(d) * 100, 2) if d in daily.index else None,
+            "WorkdayBaselineFailureRatePct": round(same["FailRate"].mean() * 100, 2),
+        })
+    df = pd.DataFrame(rows)
+    path = save_csv(df, "holiday_summary.csv")
+
+    chart = CHARTS / "holiday_vs_baseline.png"
+    x = range(len(df))
+    w = 0.27
+    fig, ax = plt.subplots(figsize=(9, 5))
+    series = [("ActualAttempts", "Actual (holiday)", "#C44E52"),
+              ("WorkdayBaseline", f"Same weekday avg, +/-{BASELINE_WEEKS} wks", "#4C72B0"),
+              ("WeekendBaseline", f"Weekend day avg, +/-{BASELINE_WEEKS} wks", "#8C8C8C")]
+    for k, (col, label, color) in enumerate(series):
+        pos = [i + (k - 1) * w for i in x]
+        ax.bar(pos, df[col], w, label=label, color=color)
+        for px, v in zip(pos, df[col]):
+            ax.text(px, v, f"{v:,.0f}", ha="center", va="bottom", fontsize=7)
+    ax.set_xticks(list(x))
+    ax.set_xticklabels([f"{h}\n{d:%a %m/%d}" for h, d in zip(df["Holiday"], df["Date"])])
+    ax.set_ylabel("Login attempts")
+    ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:,.0f}"))
+    ax.set_title("Holiday login attempts vs. baselines (2022)")
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.legend(fontsize=8, frameon=False)
+    fig.tight_layout()
+    fig.savefig(chart, dpi=120, metadata={"Software": None})
+    plt.close(fig)
+
+    show = df[["Holiday", "Date", "Weekday", "ActualAttempts", "WorkdayBaseline",
+               "ActualPctOfWorkday", "WeekendBaseline", "ActualPctOfWeekend",
+               "DistinctUsers", "FailureRatePct", "WorkdayBaselineFailureRatePct"]]
+    return [
+        "## Part 5: Holidays",
+        "",
+        "Expectation: the company is closed, so each holiday should be far below a normal "
+        "workday and roughly at or below a weekend day.",
+        "",
+        f"- **Workday baseline**: mean attempts on the same weekday within {BASELINE_WEEKS} weeks "
+        "before and after the holiday, excluding the four holidays and days outside the data "
+        "(May 1 to Nov 30, so Thanksgiving's baseline has only the Thursdays before it).",
+        f"- **Weekend baseline**: mean attempts per Saturday/Sunday in the same window.",
+        "",
+        *md_table(show),
+        "",
+        f"Full comparison (including baseline day counts and users) in [`{path.name}`]({path.name}).",
+        "",
+        "![Holiday login attempts vs. baselines](charts/holiday_vs_baseline.png)",
+        "",
+    ]
+
+
 def main():
     CHARTS.mkdir(exist_ok=True)
     log = load_logins()
@@ -438,6 +533,7 @@ def main():
     lines += part3_non_employees(log, emp)
     lines += part4_missing_entries(log)
     lines += part4_deletion_candidates(log, emp)
+    lines += part5_holidays(log)
 
     FACTS.write_text("\n".join(lines) + "\n")
     print(f"Wrote {FACTS.name} ({len(log):,} login rows, {len(emp):,} employees)")
