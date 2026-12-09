@@ -12,7 +12,7 @@ Yes it makes sense the number of login attempts drop on the weekend which is exp
 
 [What did you notice at the very top of the username failure-rate ranking, and why is it suspicious?]
 The username is admin, this is suspicious because it is the highest failure rate (100%) and not the username of an employee.
-**Post-termination logins:** [A sentence or two describing what you found.]
+**Post-termination logins:** [A sentence or two describing what you found.] 4,595 logins by 5 terminated employees (3,413 succeeded). KMathwen54 was terminated in 2013 and logged in throughout 2022.
 
 **Inactive accounts (30+ days, not terminated):** [A sentence or two describing what you found.]
 Two employees that are not terminated, AFilon70 and EJeanneau51, have not logged in in 30+ days despite working for the company.
