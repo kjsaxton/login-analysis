@@ -38,7 +38,7 @@ Before running it, I'd confirm what "first gap" means. If it means the first gap
 
 Your baseline/expectation and what the bot found:
 
-I expected there to be much less logins on holidays, however the bot found that 4th of July had more attempts than a normal monday.
+My baseline was the average logins on the same weekday in the four weeks before and after each holiday (about 8,000–8,450, a normal workday), plus the average weekend day in the same window (about 1,330–1,415). Since the company is closed, I expected each holiday to be far below a workday and at or below a weekend day. Memorial Day (164), Labor Day (169) and Thanksgiving (180) matched that. Independence Day did not with 8,533 attempts, with a normal Monday, being only 73 users. I expected there to be much less logins on holidays, however the bot found that 4th of July had more attempts than a normal monday.
 
 The agent's take:
 - Agent's answer: Independence Day (2022-07-04) is the outlier. The other three holidays look like what you'd expect. Memorial Day, Labor Day and Thanksgiving each ran at about 2% of the workday baseline, with 114 to 124 distinct users and failure rates of 18 to 23%, close to the roughly 19% baseline.
